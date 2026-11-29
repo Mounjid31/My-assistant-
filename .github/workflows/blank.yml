@@ -1,0 +1,36 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: munjid
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        working-directory: ${{ github.workspace }}
+        run: unzip -q -o MunjidModelLab-source.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install NDK and CMake
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "ndk;29.0.13113456" "cmake;3.31.6" > /dev/null
+      - name: Fetch native dependencies
+        run: bash scripts/fetch-deps.sh
+      - name: Unit tests
+        run: bash ./gradlew :core:test --stacktrace
+      - name: Build APK
+        run: bash ./gradlew :app:assembleRelease --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MunjidModelLab-apk
+          path: munjid/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
